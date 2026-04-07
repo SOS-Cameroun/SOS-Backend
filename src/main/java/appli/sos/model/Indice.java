@@ -1,0 +1,42 @@
+package appli.sos.model;
+
+import jakarta.persistence.*;
+import lombok.*;
+import org.hibernate.annotations.CreationTimestamp;
+import org.locationtech.jts.geom.Point;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+@Entity
+@Table(name = "indice")
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class Indice {
+    
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(columnDefinition = "TEXT")
+    private String texte;
+
+    @Column(name = "photo_preuve", length = 500)
+    private String photoPreuve;
+
+    @Column(columnDefinition = "geometry(Point,4326)")
+    private Point localisation;
+
+    @CreationTimestamp
+    @Column(name = "created_at")
+    private OffsetDateTime createdAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "citoyen_id")
+    private Citoyen citoyen;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "alerte_id")
+    private Alerte alerte;
+}
