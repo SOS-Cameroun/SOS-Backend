@@ -1,46 +1,44 @@
-"""
-Router STT — UC11, UC12
-POST /stt/transcribe : reçoit un fichier audio, retourne le texte transcrit
-POST /stt/analyze   : transcription + extraction d'entités (NER) en un seul appel
-"""
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, File, UploadFile, HTTPException
+import shutil
+import os
+import uuid
+import logging
 from services.stt_service import stt_service
-from services.nlp_service import nlp_service
+from models.schemas import STTResponse
 
 router = APIRouter()
+logger = logging.getLogger("ai-inference.stt-router")
 
+UPLOAD_DIR = "/tmp/sos_audio_stt"
+os.makedirs(UPLOAD_DIR, exist_ok=True)
 
-@router.post("/transcribe")
-async def transcribe_audio(audio: UploadFile = File(...)):
+@router.post("/transcribe", response_model=STTResponse)
+async def transcribe_audio(file: UploadFile = File(...)):
     """
-    UC12 — Whisper STT : convertit l'audio en texte.
-    Formats acceptés : wav, mp3, ogg, m4a, webm
+    Reçoit un fichier audio, lance l'inférence STT (Whisper)
+    et supprime le fichier temporaire ensuite. (UC11, UC12, UC50)
     """
-    allowed = {"audio/wav", "audio/mpeg", "audio/ogg", "audio/webm",
-               "audio/mp4", "application/octet-stream"}
-    if audio.content_type and audio.content_type not in allowed:
-        raise HTTPException(400, f"Format non supporté : {audio.content_type}")
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="Fichier non fourni")
 
-    audio_bytes = await audio.read()
-    if not audio_bytes:
-        raise HTTPException(400, "Fichier audio vide")
+    # Génération d'un nom de fichier unique sécurisé
+    file_id = str(uuid.uuid4())
+    ext = os.path.splitext(file.filename)[1] or ".wav"
+    temp_path = os.path.join(UPLOAD_DIR, f"{file_id}{ext}")
 
-    result = stt_service.transcribe(audio_bytes, audio.filename or "audio.wav")
-    return {"status": "ok", **result}
+    try:
+        # Écriture du fichier
+        with open(temp_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+        
+        # Appel au service
+        result = stt_service.transcribe(temp_path)
+        return STTResponse(**result)
 
-
-@router.post("/analyze")
-async def analyze_audio(audio: UploadFile = File(...)):
-    """
-    UC12 + UC14 — Transcription + extraction d'entités NLP en un seul appel.
-    Utilisé pour pré-remplir automatiquement le formulaire d'alerte.
-    """
-    audio_bytes = await audio.read()
-    transcription = stt_service.transcribe(audio_bytes, audio.filename or "audio.wav")
-    entities = nlp_service.extract_entities(transcription["text"])
-
-    return {
-        "status": "ok",
-        "transcription": transcription,
-        "entities": entities,
-    }
+    except Exception as e:
+        logger.error(f"Erreur lors de la transcription : {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        # Nettoyage du fichier pour ne pas saturer le disque
+        if os.path.exists(temp_path):
+            os.remove(temp_path)

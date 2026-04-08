@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import logging
 
-from routers import stt_router, tts_router, nlp_router, health_router
+from routers import stt_router, tts_router, nlp_router, health_router, llm_router
 from utils.config import settings
 
 # ---------------------------------------------------------------------------
@@ -22,11 +22,16 @@ logger = logging.getLogger("ai-inference")
 # ---------------------------------------------------------------------------
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    import asyncio
+    from utils.rabbitmq_client import start_rabbitmq_consumer
+    
     logger.info("🚀 Démarrage du microservice AI Inference...")
+    asyncio.create_task(start_rabbitmq_consumer())
     # Les services sont instanciés en singleton lors du premier import
     from services.stt_service import stt_service
     from services.tts_service import tts_service
     from services.nlp_service import nlp_service
+    from services.llm_service import llm_service
     logger.info("✅ Tous les modèles sont chargés.")
     yield
     logger.info("⏹️ Arrêt du microservice AI Inference.")
@@ -52,5 +57,6 @@ app.add_middleware(
 # Inclusion des routeurs
 app.include_router(health_router.router, tags=["Health"])
 app.include_router(stt_router.router, prefix="/stt", tags=["STT — Whisper"])
-app.include_router(tts_router.router, prefix="/tts", tags=["TTS — CoquiTTS"])
+app.include_router(tts_router.router, prefix="/tts", tags=["TTS — EdgeTTS"])
 app.include_router(nlp_router.router, prefix="/nlp", tags=["NLP — spaCy"])
+app.include_router(llm_router.router, prefix="/llm", tags=["LLM — Ollama"])

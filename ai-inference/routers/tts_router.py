@@ -1,36 +1,35 @@
-"""
-Router TTS — UC25, UC50-53
-POST /tts/synthesize : génère de la voix à partir d'un texte simple
-POST /tts/alert-summary : génère de la voix depuis un objet JSON métier
-"""
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import Response
-from pydantic import BaseModel
+from fastapi.responses import FileResponse
+import logging
+from models.schemas import TTSRequest, TTSResponse
 from services.tts_service import tts_service
+import os
 
 router = APIRouter()
+logger = logging.getLogger("ai-inference.tts-router")
 
-class TTSRequest(BaseModel):
-    text: str
-
-@router.post("/synthesize")
-async def synthesize_text(req: TTSRequest):
-    """UC25 : Convertit le texte brut en audio MP3 via edge-tts."""
-    if not req.text.strip():
-        raise HTTPException(400, "Le texte ne peut pas être vide")
-
+@router.post("/synthesize", response_model=TTSResponse)
+async def synthesize_text(request: TTSRequest):
+    """
+    Reçoit un texte, lance l'inférence TTS et retourne l'URL (ou on peut renvoyer le fichier direct).
+    Pour l'instant, on renvoie le chemin du fichier (qui pourra servir à un composant de téléchargement).
+    """
     try:
-        audio_bytes = await tts_service.synthesize(req.text)
-        # edge-tts génère du mp3 (avec la méthode save par défaut)
-        return Response(content=audio_bytes, media_type="audio/mpeg")
+        audio_path = await tts_service.synthesize(request.text, request.voice)
+        return TTSResponse(audio_url=audio_path)
+        
     except Exception as e:
-        raise HTTPException(500, f"Erreur de synthèse TTS : {str(e)}")
+        logger.error(f"Erreur de routeur TTS: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
-@router.post("/alert-summary")
-async def synthesize_alert(alerte: dict):
-    """UC51 : Génère un résumé audio pour une alerte."""
-    try:
-        audio_bytes = await tts_service.synthesize_alert_summary(alerte)
-        return Response(content=audio_bytes, media_type="audio/mpeg")
-    except Exception as e:
-        raise HTTPException(500, f"Erreur de résumé TTS : {str(e)}")
+@router.get("/download/{filename}")
+async def download_audio(filename: str):
+    """
+    Permet de télécharger l'audio généré.
+    """
+    # En prod, valider l'existence et sécuriser le filepath
+    file_path = os.path.join("/tmp/sos_audio_tts", filename)
+    if os.path.exists(file_path):
+        return FileResponse(file_path, media_type="audio/mpeg", filename=filename)
+    else:
+        raise HTTPException(status_code=404, detail="File not found")

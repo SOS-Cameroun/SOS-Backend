@@ -1,62 +1,42 @@
-"""
-Service STT (Speech-To-Text) — faster-whisper
-UC11 : réception audio
-UC12 : transcription Whisper
-"""
-import tempfile
-import os
+import logging
 from faster_whisper import WhisperModel
-from loguru import logger
-from utils.config import settings
+import os
 
+logger = logging.getLogger("ai-inference.stt")
 
 class STTService:
     def __init__(self):
-        logger.info(f"Chargement du modèle Whisper '{settings.WHISPER_MODEL}'...")
-        # device="cpu" pour développement local, "cuda" si GPU disponible
-        self.model = WhisperModel(
-            settings.WHISPER_MODEL,
-            device="cpu",
-            compute_type="int8"  # Optimisation mémoire CPU
-        )
-        logger.info("✅ Whisper chargé.")
-
-    def transcribe(self, audio_bytes: bytes, filename: str = "audio.wav") -> dict:
-        """
-        Transcrit un fichier audio en texte francophone.
-        Retourne : { text, language, segments, duration }
-        """
-        # Écriture temporaire du fichier audio
-        with tempfile.NamedTemporaryFile(
-            suffix=os.path.splitext(filename)[-1] or ".wav",
-            delete=False
-        ) as tmp:
-            tmp.write(audio_bytes)
-            tmp_path = tmp.name
-
+        # Initialisation du modèle Whisper_small (assez léger pour 8Go RAM)
+        # device="cpu" permet de forcer sur CPU pour les machines sans GPU. 
+        # compute_type="int8" diminue l'empreinte mémoire à < 1 Go.
+        model_size = os.getenv("WHISPER_MODEL", "small")
+        logger.info(f"⏳ Chargement du modèle Whisper ({model_size}) en RAM...")
         try:
-            segments, info = self.model.transcribe(
-                tmp_path,
-                language="fr",           # Forcer le français
-                beam_size=5,
-                vad_filter=True,         # Filtre silence automatique
-            )
-            segments_list = [
-                {"start": s.start, "end": s.end, "text": s.text.strip()}
-                for s in segments
-            ]
-            full_text = " ".join(s["text"] for s in segments_list)
+            self.model = WhisperModel(model_size, device="cpu", compute_type="int8")
+            logger.info("✅ Modèle Whisper chargé avec succès.")
+        except Exception as e:
+            logger.error(f"❌ Erreur lors du chargement de Whisper : {e}")
+            self.model = None
 
-            return {
-                "text": full_text,
-                "language": info.language,
-                "language_probability": round(info.language_probability, 3),
-                "duration": info.duration,
-                "segments": segments_list,
-            }
-        finally:
-            os.unlink(tmp_path)
+    def transcribe(self, audio_path: str):
+        """
+        Transcrit le fichier audio situé dans audio_path en texte.
+        Retourne le texte et la langue détectée.
+        """
+        if self.model is None:
+            raise RuntimeError("Le modèle Whisper n'est pas instancié.")
 
+        logger.info(f"🎤 Transcription en cours : {audio_path}")
+        segments, info = self.model.transcribe(audio_path, beam_size=5)
 
-# Singleton — chargé une seule fois au démarrage
+        # Les segments sont un iterateur, on extrait tout le texte
+        transcript = " ".join([segment.text.strip() for segment in segments])
+        
+        return {
+            "text": transcript,
+            "language": info.language,
+            "duration": info.duration
+        }
+
+# Instance Singleton
 stt_service = STTService()

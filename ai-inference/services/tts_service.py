@@ -1,52 +1,38 @@
-"""
-Service TTS (Text-To-Speech) — edge-tts
-UC25, UC50-53 : synthèse vocale pour guidage et résumés
-"""
-import tempfile
-import os
+import logging
+import asyncio
 import edge_tts
-from loguru import logger
-from utils.config import settings
+import os
+import uuid
 
+logger = logging.getLogger("ai-inference.tts")
+
+AUDIO_OUTPUT_DIR = "/tmp/sos_audio_tts"
+os.makedirs(AUDIO_OUTPUT_DIR, exist_ok=True)
 
 class TTSService:
     def __init__(self):
-        self.voice = settings.TTS_VOICE
-        logger.info(f"✅ Service TTS configuré avec la voix edge-tts : {self.voice}")
+        logger.info("✅ Service TTS (Edge-TTS) initialisé.")
 
-    async def synthesize(self, text: str) -> bytes:
+    async def synthesize(self, text: str, voice: str = "fr-FR-DeniseNeural") -> str:
         """
-        Convertit du texte en audio MP3 (bytes) via edge-tts.
-        Retourne les bytes du fichier audio.
+        Convertit un texte en fichier audio MP3 et retourne le chemin
+        (UC25 Guider victime, UC51 Résumé Agent, UC53 Alerte)
         """
-        communicate = edge_tts.Communicate(text, self.voice)
+        logger.info(f"🔊 Synthèse vocale requise avec la voix {voice}")
         
-        with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tmp:
-            tmp_path = tmp.name
-
+        file_id = str(uuid.uuid4())
+        output_path = os.path.join(AUDIO_OUTPUT_DIR, f"{file_id}.mp3")
+        
         try:
-            await communicate.save(tmp_path)
-            with open(tmp_path, "rb") as f:
-                return f.read()
-        finally:
-            if os.path.exists(tmp_path):
-                os.unlink(tmp_path)
+            # edge-tts est asynchrone, il télécharge directement le flux vers le fichier
+            communicate = edge_tts.Communicate(text, voice)
+            await communicate.save(output_path)
+            
+            logger.info(f"✅ Audio généré : {output_path}")
+            return output_path
+        except Exception as e:
+            logger.error(f"❌ Erreur lors de la génération vocale : {e}")
+            raise e
 
-    async def synthesize_alert_summary(self, alerte_data: dict) -> bytes:
-        """
-        UC51 : génère un résumé vocal d'une alerte.
-        """
-        type_u = alerte_data.get("typeUrgence", "urgence")
-        lieu = alerte_data.get("localisation", "lieu inconnu")
-        victimes = alerte_data.get("nombreVictimes", 0)
-
-        summary = (
-            f"Alerte {type_u} signalée à {lieu}. "
-            f"{victimes} victime(s) potentielle(s). "
-            f"Intervention requise immédiatement."
-        )
-        return await self.synthesize(summary)
-
-
-# Singleton
+# Instance Singleton
 tts_service = TTSService()
