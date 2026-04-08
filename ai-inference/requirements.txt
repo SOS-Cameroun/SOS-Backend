@@ -1,0 +1,55 @@
+# =============================================================================
+# SOS-Cameroun - AI Inference Service - Python Dependencies
+# =============================================================================
+# Usage: pip install -r requirements.txt
+# Python 3.12 compatible
+
+# --- Setup tools fix (Python 3.12 compatibility) ---
+setuptools>=69.0.0
+wheel>=0.43.0
+
+# --- Framework API ---
+fastapi==0.111.0
+uvicorn[standard]==0.29.0
+python-multipart==0.0.9       # Pour l'upload de fichiers audio
+
+# --- STT : faster-whisper (compatible Python 3.12, plus rapide) ---
+faster-whisper==1.0.3
+
+# --- TTS : edge-tts (compatible toutes versions Python, rapide, Azure TTS gratuit) ---
+edge-tts==7.2.8
+
+# --- LLM Client : Ollama ---
+ollama==0.2.1                 # Client Python officiel pour Ollama local
+
+# --- NLP / Traitement du langage ---
+spacy==3.7.4                  # NER / extraction d'entités
+# python -m spacy download fr_core_news_sm
+langdetect==1.0.9             # Détection de langue
+
+# --- ML / Deep Learning ---
+# CPU only (pas de GPU requis pour commencer)
+torch==2.3.1
+torchaudio==2.3.1
+
+# --- Audio processing ---
+soundfile==0.12.1
+pydub==0.25.1
+
+# --- Communication inter-services ---
+httpx==0.27.0                 # HTTP async client
+aiofiles==23.2.1              # IO asynchrone pour fichiers audio
+redis==5.0.4                  # Cache partagé
+
+# --- Message Queue ---
+aio-pika==9.4.1               # RabbitMQ async client
+
+# --- Utilitaires ---
+python-dotenv==1.0.1
+pydantic==2.7.1
+loguru==0.7.2
+prometheus-client==0.20.0
+
+# --- Tests ---
+pytest==8.2.0
+pytest-asyncio==0.23.6
