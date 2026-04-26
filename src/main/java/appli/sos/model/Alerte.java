@@ -1,5 +1,6 @@
 package appli.sos.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -15,6 +16,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Alerte {
     
     @Id
@@ -44,10 +46,10 @@ public class Alerte {
     @Column(name = "updated_at")
     private OffsetDateTime updatedAt;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "citoyen_id")
     private Citoyen citoyen;
 
-    @OneToMany(mappedBy = "alerte", cascade = CascadeType.ALL)
-    private List<Indice> indices;
+    @OneToMany(mappedBy = "alerte", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Media> medias;
 }

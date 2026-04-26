@@ -1,5 +1,6 @@
 package appli.sos.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -42,12 +43,15 @@ public class Citoyen {
     @Column(name = "last_login")
     private OffsetDateTime lastLogin;
 
+    @JsonIgnore
     @OneToMany(mappedBy = "citoyen", cascade = CascadeType.ALL)
     private List<ContactUrgence> contactsUrgence;
 
+    @JsonIgnore
     @OneToMany(mappedBy = "citoyen", cascade = CascadeType.ALL)
     private List<Alerte> alertes;
 
+    @JsonIgnore
     @OneToMany(mappedBy = "citoyen", cascade = CascadeType.ALL)
     private List<Indice> indices;
 }

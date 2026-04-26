@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <include file="db/changelog/changesets/001-add-indice-statut.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/changesets/002-add-multimedia-columns.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/changesets/003-create-media-and-quartier.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/changesets/004-add-annonce-publiee.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/changesets/005-seed-quartiers-yaounde.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/changesets/006-add-alerte-to-media.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/changesets/007-add-annonce-to-indice.xml" relativeToChangelogFile="false"/>
+
+</databaseChangeLog>

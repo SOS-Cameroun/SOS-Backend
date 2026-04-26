@@ -10,160 +10,150 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.RestClient;
+import org.springframework.http.client.reactive.ReactorClientHttpConnector;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+import reactor.netty.http.client.HttpClient;
 
 import java.io.File;
+import java.time.Duration;
 import java.util.Map;
 
 /**
- * Client pour le microservice AI déployé sur Hugging Face (FastAPI).
- * Whisper + LLM (Groq) + Vision + Edge-TTS.
+ * Client reactif pour le microservice AI deployee sur Hugging Face.
+ * Utilise WebClient pour des appels non-bloquants vers Whisper, LLM et Vision.
  */
 @Service
 @Slf4j
 public class AIFaceClient {
 
-    private final RestClient restClient;
+    private final WebClient webClient;
 
     public AIFaceClient(@Value("${ai.microservice.base-url}") String baseUrl) {
-        this.restClient = RestClient.builder()
+        HttpClient httpClient = HttpClient.create()
+                .responseTimeout(Duration.ofSeconds(60));
+        
+        this.webClient = WebClient.builder()
                 .baseUrl(baseUrl)
+                .clientConnector(new ReactorClientHttpConnector(httpClient))
                 .build();
     }
 
     /**
-     * Transcription Audio (STT) via faster-whisper.
+     * Transcription Audio (STT) via faster-whisper (Non-bloquant).
      */
-    public STTResponse transcribe(String audioPath) {
-        log.info("🎙️ Transcription Audio via HF Space: {}", audioPath);
+    public Mono<STTResponse> transcribe(String audioPath) {
+        log.info("Transcription Audio via HF Space: {}", audioPath);
         File file = new File(audioPath);
         if (!file.exists()) {
-            throw new AudioProcessingException("Fichier audio non trouvé: " + audioPath);
+            return Mono.error(new AudioProcessingException("Fichier audio non trouve: " + audioPath));
         }
 
-        try {
-            MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
-            body.add("file", new FileSystemResource(file));
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        body.add("file", new FileSystemResource(file));
 
-            return restClient.post()
-                    .uri("/stt/transcribe")
-                    .contentType(MediaType.MULTIPART_FORM_DATA)
-                    .body(body)
-                    .retrieve()
-                    .body(STTResponse.class);
-        } catch (Exception e) {
-            throw new AudioProcessingException("Erreur lors de la transcription STT", e);
-        }
+        return webClient.post()
+                .uri("/stt/transcribe")
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .bodyValue(body)
+                .retrieve()
+                .bodyToMono(STTResponse.class)
+                .onErrorMap(e -> new AudioProcessingException("Erreur lors de la transcription STT", e));
     }
 
     /**
-     * Extraction d'entités structurées d'un texte d'alerte.
+     * Extraction d'entites structurees d'un texte d'alerte (Non-bloquant).
      */
-    public ExtractionResponse extractEntities(String prompt) {
-        log.info("🧠 Extraction d'entités via HF Space (Groq LLM)");
+    public Mono<ExtractionResponse> extractEntities(String prompt) {
+        log.info("Extraction d'entites via HF Space (Groq LLM)");
         Map<String, String> body = Map.of("prompt", prompt);
 
-        try {
-            return restClient.post()
-                    .uri("/llm/extract")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(body)
-                    .retrieve()
-                    .body(ExtractionResponse.class);
-        } catch (Exception e) {
-            throw new AIInferenceException("Erreur lors de l'extraction d'entités", e);
-        }
+        return webClient.post()
+                .uri("/llm/extract")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body)
+                .retrieve()
+                .bodyToMono(ExtractionResponse.class)
+                .onErrorMap(e -> new AIInferenceException("Erreur lors de l'extraction d'entites", e));
     }
 
     /**
-     * Analyse du niveau de stress émotionnel dans un texte.
+     * Analyse du niveau de stress emotionnel dans un texte (Non-bloquant).
      */
-    public StressAnalysisResponse analyzeStress(String text) {
-        log.info("😰 Analyse du stress via HF Space");
+    public Mono<StressAnalysisResponse> analyzeStress(String text) {
+        log.info("Analyse du stress via HF Space");
         Map<String, String> body = Map.of("prompt", text);
 
-        try {
-            return restClient.post()
-                    .uri("/llm/stress")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(body)
-                    .retrieve()
-                    .body(StressAnalysisResponse.class);
-        } catch (Exception e) {
-            throw new AIInferenceException("Erreur lors de l'analyse du stress", e);
-        }
+        return webClient.post()
+                .uri("/llm/stress")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body)
+                .retrieve()
+                .bodyToMono(StressAnalysisResponse.class)
+                .onErrorMap(e -> new AIInferenceException("Erreur lors de l'analyse du stress", e));
     }
 
     /**
-     * Analyse de la fiabilité d'une image comparée au texte de l'alerte.
+     * Analyse de la fiabilite d'une image comparée au texte de l'alerte (Non-bloquant).
      */
-    public VisionAnalysisResponse analyzeVision(String text, String imagePath) {
-        log.info("🔍 Analyse Vision via HF Space: {}", imagePath);
+    public Mono<VisionAnalysisResponse> analyzeVision(String text, String imagePath) {
+        log.info("Analyse Vision via HF Space: {}", imagePath);
         File file = new File(imagePath);
         if (!file.exists()) {
-            throw new AIInferenceException("Fichier image non trouvé: " + imagePath);
+            return Mono.error(new AIInferenceException("Fichier image non trouve: " + imagePath));
         }
 
-        try {
-            MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
-            body.add("text", text);
-            body.add("image", new FileSystemResource(file));
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        body.add("text", text);
+        body.add("image", new FileSystemResource(file));
 
-            return restClient.post()
-                    .uri("/vision/analyze")
-                    .contentType(MediaType.MULTIPART_FORM_DATA)
-                    .body(body)
-                    .retrieve()
-                    .body(VisionAnalysisResponse.class);
-        } catch (Exception e) {
-            throw new AIInferenceException("Erreur lors de l'analyse vision", e);
-        }
+        return webClient.post()
+                .uri("/vision/analyze")
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .bodyValue(body)
+                .retrieve()
+                .bodyToMono(VisionAnalysisResponse.class)
+                .onErrorMap(e -> new AIInferenceException("Erreur lors de l'analyse vision", e));
     }
 
     /**
-     * Synthèse Vocale (TTS) via Edge-TTS.
+     * Synthese Vocale (TTS) via Edge-TTS (Non-bloquant).
      */
-    public TTSResponse synthesize(String text) {
-        log.info("🔊 Synthèse Vocale via HF Space: {}", text);
+    public Mono<TTSResponse> synthesize(String text) {
+        log.info("Synthese Vocale via HF Space: {}", text);
         Map<String, String> body = Map.of("text", text);
 
-        try {
-            return restClient.post()
-                    .uri("/tts/synthesize")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(body)
-                    .retrieve()
-                    .body(TTSResponse.class);
-        } catch (Exception e) {
-            throw new AudioProcessingException("Erreur lors de la synthèse vocale TTS", e);
-        }
+        return webClient.post()
+                .uri("/tts/synthesize")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body)
+                .retrieve()
+                .bodyToMono(TTSResponse.class)
+                .onErrorMap(e -> new AudioProcessingException("Erreur lors de la synthese vocale TTS", e));
     }
 
     /**
-     * Prompt libre vers Groq LLM (Llama 3.3 70B).
+     * Prompt libre vers Groq LLM (Llama 3.3 70B) (Non-bloquant).
      */
-    public LLMResponse prompt(String prompt) {
-        log.info("💬 Prompt libre via HF Space");
+    public Mono<LLMResponse> prompt(String prompt) {
+        log.info("Prompt libre via HF Space");
         Map<String, String> body = Map.of("prompt", prompt);
 
-        try {
-            return restClient.post()
-                    .uri("/llm/prompt")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(body)
-                    .retrieve()
-                    .body(LLMResponse.class);
-        } catch (Exception e) {
-            throw new AIInferenceException("Erreur lors du prompt LLM", e);
-        }
+        return webClient.post()
+                .uri("/llm/prompt")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body)
+                .retrieve()
+                .bodyToMono(LLMResponse.class)
+                .onErrorMap(e -> new AIInferenceException("Erreur lors du prompt LLM", e));
     }
 
     /**
-     * Liste les logs de fraude.
+     * Liste les logs de fraude (Non-bloquant).
      */
-    public FraudLogEntry[] listFraudLogs(String label, Integer limit, Integer offset) {
-        log.info("📋 Récupération des logs de fraude (label={})", label);
-        return restClient.get()
+    public Mono<FraudLogEntry[]> listFraudLogs(String label, Integer limit, Integer offset) {
+        log.info("Recuperation des logs de fraude (label={})", label);
+        return webClient.get()
                 .uri(uriBuilder -> uriBuilder
                         .path("/fraud/logs")
                         .queryParam("label", label)
@@ -171,39 +161,41 @@ public class AIFaceClient {
                         .queryParam("offset", offset)
                         .build())
                 .retrieve()
-                .body(FraudLogEntry[].class);
+                .bodyToMono(FraudLogEntry[].class);
     }
 
     /**
-     * Détail d'un log de fraude.
+     * Detail d'un log de fraude (Non-bloquant).
      */
-    public FraudLogEntry getFraudLog(String logId) {
-        log.info("🔍 Détail du log de fraude: {}", logId);
-        return restClient.get()
+    public Mono<FraudLogEntry> getFraudLog(String logId) {
+        log.info("Detail du log de fraude: {}", logId);
+        return webClient.get()
                 .uri("/fraud/logs/{log_id}", logId)
                 .retrieve()
-                .body(FraudLogEntry.class);
+                .bodyToMono(FraudLogEntry.class);
     }
 
     /**
-     * Résoudre un log de fraude.
+     * Resoudre un log de fraude (Non-bloquant).
      */
-    public void resolveFraudLog(String logId) {
-        log.info("✔️ Résolution du log de fraude: {}", logId);
-        restClient.patch()
+    public Mono<Void> resolveFraudLog(String logId) {
+        log.info("Resolution du log de fraude: {}", logId);
+        return webClient.patch()
                 .uri("/fraud/logs/{log_id}/resolve", logId)
                 .retrieve()
-                .toBodilessEntity();
+                .toBodilessEntity()
+                .then();
     }
 
     /**
-     * Statistiques de fraude.
+     * Statistiques de fraude (Non-bloquant).
      */
-    public Map<String, Object> getFraudStats() {
-        log.info("📊 Récupération des statistiques de fraude");
-        return restClient.get()
+    public Mono<Map<String, Object>> getFraudStats() {
+        log.info("Recuperation des statistiques de fraude");
+        return webClient.get()
                 .uri("/fraud/stats")
                 .retrieve()
-                .body(Map.class);
+                .bodyToMono(Map.class)
+                .map(m -> (Map<String, Object>) m);
     }
 }

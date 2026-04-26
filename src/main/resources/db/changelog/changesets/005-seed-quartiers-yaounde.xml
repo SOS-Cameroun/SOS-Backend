@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <changeSet id="5" author="antigravity">
+        <!-- Bastos -->
+        <insert tableName="quartier">
+            <column name="id" valueComputed="gen_random_uuid()"/>
+            <column name="nom" value="Bastos"/>
+            <column name="zone" valueComputed="ST_GeomFromText('POLYGON((11.505 3.875, 11.515 3.875, 11.515 3.885, 11.505 3.885, 11.505 3.875))', 4326)"/>
+        </insert>
+        <!-- Etoudi -->
+        <insert tableName="quartier">
+            <column name="id" valueComputed="gen_random_uuid()"/>
+            <column name="nom" value="Etoudi"/>
+            <column name="zone" valueComputed="ST_GeomFromText('POLYGON((11.515 3.905, 11.525 3.905, 11.525 3.915, 11.515 3.915, 11.515 3.905))', 4326)"/>
+        </insert>
+        <!-- Biyem-Assi -->
+        <insert tableName="quartier">
+            <column name="id" valueComputed="gen_random_uuid()"/>
+            <column name="nom" value="Biyem-Assi"/>
+            <column name="zone" valueComputed="ST_GeomFromText('POLYGON((11.475 3.825, 11.485 3.825, 11.485 3.835, 11.475 3.835, 11.475 3.825))', 4326)"/>
+        </insert>
+        <!-- Ekounou -->
+        <insert tableName="quartier">
+            <column name="id" valueComputed="gen_random_uuid()"/>
+            <column name="nom" value="Ekounou"/>
+            <column name="zone" valueComputed="ST_GeomFromText('POLYGON((11.535 3.835, 11.545 3.835, 11.545 3.845, 11.535 3.845, 11.535 3.835))', 4326)"/>
+        </insert>
+        <!-- Mvan -->
+        <insert tableName="quartier">
+            <column name="id" valueComputed="gen_random_uuid()"/>
+            <column name="nom" value="Mvan"/>
+            <column name="zone" valueComputed="ST_GeomFromText('POLYGON((11.505 3.815, 11.515 3.815, 11.515 3.825, 11.505 3.825, 11.505 3.815))', 4326)"/>
+        </insert>
+        <!-- Mendong -->
+        <insert tableName="quartier">
+            <column name="id" valueComputed="gen_random_uuid()"/>
+            <column name="nom" value="Mendong"/>
+            <column name="zone" valueComputed="ST_GeomFromText('POLYGON((11.465 3.815, 11.475 3.815, 11.475 3.825, 11.465 3.825, 11.465 3.815))', 4326)"/>
+        </insert>
+        <!-- Tsinga -->
+        <insert tableName="quartier">
+            <column name="id" valueComputed="gen_random_uuid()"/>
+            <column name="nom" value="Tsinga"/>
+            <column name="zone" valueComputed="ST_GeomFromText('POLYGON((11.495 3.875, 11.505 3.875, 11.505 3.885, 11.495 3.885, 11.495 3.875))', 4326)"/>
+        </insert>
+        <!-- Essos -->
+        <insert tableName="quartier">
+            <column name="id" valueComputed="gen_random_uuid()"/>
+            <column name="nom" value="Essos"/>
+            <column name="zone" valueComputed="ST_GeomFromText('POLYGON((11.535 3.865, 11.545 3.865, 11.545 3.875, 11.535 3.875, 11.535 3.865))', 4326)"/>
+        </insert>
+    </changeSet>
+
+</databaseChangeLog>

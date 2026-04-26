@@ -1,5 +1,6 @@
 package appli.sos.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 import org.locationtech.jts.geom.Polygon;
@@ -38,6 +39,7 @@ public class Autorite {
 
     private Boolean actif;
 
+    @JsonIgnore
     @OneToMany(mappedBy = "autorite", cascade = CascadeType.ALL)
     private List<Annonce> annonces;
 }

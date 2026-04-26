@@ -1,10 +1,13 @@
 package appli.sos.model;
 
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.locationtech.jts.geom.Point;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -13,6 +16,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Indice {
     
     @Id
@@ -28,15 +32,23 @@ public class Indice {
     @Column(columnDefinition = "geometry(Point,4326)")
     private Point localisation;
 
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private IndiceStatut statut;
+
+    @OneToMany(mappedBy = "indice", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Media> medias;
+
     @CreationTimestamp
     @Column(name = "created_at")
     private OffsetDateTime createdAt;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "citoyen_id")
     private Citoyen citoyen;
 
+
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "alerte_id")
-    private Alerte alerte;
+    @JoinColumn(name = "annonce_id")
+    private Annonce annonce;
 }

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <changeSet id="3" author="antigravity">
+        <createTable tableName="quartier">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="nom" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="zone" type="geometry(Polygon, 4326)"/>
+        </createTable>
+
+        <createTable tableName="media">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="url" type="varchar(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type" type="varchar(20)"/>
+            <column name="annonce_id" type="UUID"/>
+            <column name="indice_id" type="UUID"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="media" baseColumnNames="annonce_id" 
+                                 constraintName="fk_media_annonce" 
+                                 referencedTableName="annonce" referencedColumnNames="id"/>
+        
+        <addForeignKeyConstraint baseTableName="media" baseColumnNames="indice_id" 
+                                 constraintName="fk_media_indice" 
+                                 referencedTableName="indice" referencedColumnNames="id"/>
+    </changeSet>
+
+</databaseChangeLog>

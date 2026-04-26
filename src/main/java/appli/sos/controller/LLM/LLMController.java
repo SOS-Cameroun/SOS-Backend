@@ -4,10 +4,6 @@ import appli.sos.dto.LLM.*;
 import appli.sos.service.LLM.AIRabbitProducer;
 import appli.sos.service.LLM.LLMService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -16,96 +12,87 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
+import org.springframework.http.codec.multipart.FilePart;
+import reactor.core.publisher.Mono;
+
+import java.io.File;
+import java.nio.file.Path;
+
+/**
+ * Controlleur pour les services de traitement du langage naturel (WebFlux).
+ */
 @RestController
 @RequestMapping("/api/llm")
 @RequiredArgsConstructor
-@Tag(name = "LLM Controller", description = "Endpoints pour les services de traitement du langage naturel et multimodal")
+@Tag(name = "LLM Controller", description = "Endpoints reactifs pour l'IA et le multimodal")
 public class LLMController {
 
     private final LLMService llmService;
     private final AIRabbitProducer aiRabbitProducer;
 
-    @Operation(summary = "Chat synchrone", description = "Envoie un message au LLM Groq et reçoit une réponse textuelle")
-    @ApiResponse(responseCode = "200", description = "Réponse générée avec succès")
+    @Operation(summary = "Chat reactif", description = "Envoie un message au LLM Groq et recoit une reponse textuelle")
     @PostMapping("/chat")
-    public ResponseEntity<String> chat(
-            @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Message à envoyer au LLM", required = true, 
-                content = @Content(schema = @Schema(example = "{\"message\": \"Bonjour, comment vas-tu ?\"}")))
-            @RequestBody Map<String, String> request) {
-        String message = request.get("message");
-        return ResponseEntity.ok(llmService.generateResponse(message));
+    public Mono<ResponseEntity<String>> chat(@RequestBody Map<String, String> request) {
+        return llmService.generateResponse(request.get("message"))
+                .map(ResponseEntity::ok);
     }
 
-    @Operation(summary = "Transcription Audio Synchrone", description = "Convertit un fichier audio en texte en utilisant Whisper via HF")
-    @ApiResponse(responseCode = "200", description = "Transcription réussie")
+    @Operation(summary = "Transcription Audio Reactive", description = "Convertit un fichier audio en texte")
     @PostMapping(value = "/stt", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<STTResponse> transcribe(
-            @Parameter(description = "Fichier audio à transcrire", required = true)
-            @RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
-        try {
-            java.io.File tempFile = java.io.File.createTempFile("sos_audio_", file.getOriginalFilename());
-            file.transferTo(tempFile);
-            STTResponse result = llmService.transcribeAudio(tempFile.getAbsolutePath());
-            tempFile.delete();
-            return ResponseEntity.ok(result);
-        } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().build();
-        }
+    public Mono<ResponseEntity<STTResponse>> transcribe(
+            @RequestPart("file") FilePart filePart) {
+        
+        Path tempPath = Path.of(System.getProperty("java.io.tmpdir"), "sos_audio_" + filePart.filename());
+        
+        return filePart.transferTo(tempPath)
+                .then(llmService.transcribeAudio(tempPath.toString()))
+                .map(result -> {
+                    new File(tempPath.toString()).delete();
+                    return ResponseEntity.ok(result);
+                });
     }
 
-    @Operation(summary = "Synthèse Vocale Synchrone", description = "Convertit un texte en audio (TTS) via HF")
-    @ApiResponse(responseCode = "200", description = "Synthèse réussie")
+    @Operation(summary = "Synthese Vocale Reactive", description = "Convertit un texte en audio (TTS)")
     @PostMapping("/tts")
-    public ResponseEntity<TTSResponse> synthesize(@RequestBody TTSRequestDTO request) {
-        return ResponseEntity.ok(llmService.synthesizeSpeech(request.getText()));
+    public Mono<ResponseEntity<TTSResponse>> synthesize(@RequestBody TTSRequestDTO request) {
+        return llmService.synthesizeSpeech(request.getText())
+                .map(ResponseEntity::ok);
     }
 
-    @Operation(summary = "Extraction d'entités NLP", description = "Extrait des informations structurées (lieu, type, gravité) d'un texte via Mistral")
-    @ApiResponse(responseCode = "200", description = "Extraction réussie")
+    @Operation(summary = "Extraction d'entites NLP", description = "Extraction structuree via Mistral")
     @PostMapping("/extract")
-    public ResponseEntity<ExtractionResponse> extract(@RequestBody EntityExtractionRequestDTO request) {
-        return ResponseEntity.ok(llmService.extractIncidentDetails(request.getText()));
+    public Mono<ResponseEntity<ExtractionResponse>> extract(@RequestBody EntityExtractionRequestDTO request) {
+        return llmService.extractIncidentDetails(request.getText())
+                .map(ResponseEntity::ok);
     }
 
-
-    @Operation(summary = "Analyse de Stress", description = "Analyse le niveau de stress émotionnel dans un texte")
-    @ApiResponse(responseCode = "200", description = "Analyse réussie")
+    @Operation(summary = "Analyse de Stress", description = "Analyse le niveau de stress émotionnel")
     @PostMapping("/stress")
-    public ResponseEntity<StressAnalysisResponse> analyzeStress(
-            @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Texte à analyser", required = true, 
-                content = @Content(schema = @Schema(example = "{\"text\": \"Je suis en danger, aidez-moi !\"}")))
-            @RequestBody Map<String, String> request) {
-        return ResponseEntity.ok(llmService.analyzeStress(request.get("text")));
+    public Mono<ResponseEntity<StressAnalysisResponse>> analyzeStress(@RequestBody Map<String, String> request) {
+        return llmService.analyzeStress(request.get("text"))
+                .map(ResponseEntity::ok);
     }
 
-    @Operation(summary = "Analyse Vision", description = "Analyse la fiabilité d'une image par rapport à une description textuelle")
-    @ApiResponse(responseCode = "200", description = "Analyse vision réussie")
+    @Operation(summary = "Analyse Vision Reactive", description = "Verification de fiabilite image/texte")
     @PostMapping(value = "/vision", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<VisionAnalysisResponse> analyzeVision(
-            @Parameter(description = "Description textuelle du contexte", required = true)
-            @RequestParam("text") String text,
-            @Parameter(description = "Fichier image à analyser", required = true)
-            @RequestParam("image") org.springframework.web.multipart.MultipartFile image) {
-        try {
-            java.io.File tempFile = java.io.File.createTempFile("sos_vision_", image.getOriginalFilename());
-            image.transferTo(tempFile);
-            VisionAnalysisResponse result = llmService.analyzeVision(text, tempFile.getAbsolutePath());
-            tempFile.delete();
-            return ResponseEntity.ok(result);
-        } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().build();
-        }
+    public Mono<ResponseEntity<VisionAnalysisResponse>> analyzeVision(
+            @RequestPart("text") String text,
+            @RequestPart("image") FilePart imagePart) {
+        
+        Path tempPath = Path.of(System.getProperty("java.io.tmpdir"), "sos_vision_" + imagePart.filename());
+
+        return imagePart.transferTo(tempPath)
+                .then(llmService.analyzeVision(text, tempPath.toString()))
+                .map(result -> {
+                    new File(tempPath.toString()).delete();
+                    return ResponseEntity.ok(result);
+                });
     }
 
-    @Operation(summary = "Tâche asynchrone pour STT", description = "Envoie un chemin de fichier audio pour une transcription asynchrone via RabbitMQ")
-    @ApiResponse(responseCode = "200", description = "Tâche envoyée avec succès")
+    @Operation(summary = "Tache asynchrone pour STT", description = "Delegation a RabbitMQ")
     @PostMapping("/async/stt")
-    public ResponseEntity<String> asyncSTT(
-            @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Chemin du fichier audio", required = true, 
-                content = @Content(schema = @Schema(example = "{\"audio_path\": \"/path/to/audio.wav\"}")))
-            @RequestBody Map<String, String> request) {
-        String audioPath = request.get("audio_path");
-        aiRabbitProducer.sendSTTTask(audioPath);
-        return ResponseEntity.ok("Tâche STT envoyée à la file d'attente.");
+    public Mono<ResponseEntity<String>> asyncSTT(@RequestBody Map<String, String> request) {
+        aiRabbitProducer.sendSTTTask(request.get("audio_path"));
+        return Mono.just(ResponseEntity.ok("Tache STT envoyee a la file d'attente."));
     }
 }
