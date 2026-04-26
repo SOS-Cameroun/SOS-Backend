@@ -10,8 +10,6 @@ import appli.sos.utils.GeoUtils;
 import lombok.RequiredArgsConstructor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
@@ -43,20 +41,7 @@ public class IndiceController {
     private final IndiceService indiceService;
     private final QuartierRepository quartierRepository;
 
-    /**
-     * Liste tous les indices avec filtrage optionnel par annonce.
-     * Quelque soit l'état (PENDING, APPROVED, REJECTED).
-     */
-    @GetMapping
-    @Operation(
-        summary = "Lister les indices (tous)", 
-        description = "Récupère tous les indices partagés. Peut être filtré par annonceId."
-    )
-    public Flux<IndiceResponseDTO> getAllIndices(
-            @Parameter(description = "ID de l'annonce pour filtrer") 
-            @RequestParam(required = false) UUID annonceId) {
-        return indiceService.getAllIndices(annonceId);
-    }
+
 
     /**
      * UC31 — Étape 1 : Partage d'un indice (JSON pur, sans médias).
@@ -126,12 +111,4 @@ public class IndiceController {
     }
 
 
-    /**
-     * Alias pour lister les indices par annonce.
-     */
-    @GetMapping("/annonce/{annonceId}")
-    @Operation(summary = "Lister les indices par annonce", description = "Récupère tous les indices (témoignages) liés directement à une annonce spécifique.")
-    public Flux<IndiceResponseDTO> getByAnnonce(@PathVariable UUID annonceId) {
-        return indiceService.getAllIndices(annonceId);
-    }
 }
